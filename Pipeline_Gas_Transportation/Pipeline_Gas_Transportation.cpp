@@ -17,6 +17,12 @@
 
 using namespace std;
 
+int readMenuChoice(const string& menu, int maxChoice)
+{
+    cout << menu;
+    return readNumber("Выберите пункт: ", 0, maxChoice);
+}
+
 // Просит id существующего объекта, пока не введут верный; 0 - отмена
 template <typename T>
 int readExistingId(const unordered_map<int, T>& objects, const string prompt)
@@ -31,6 +37,13 @@ int readExistingId(const unordered_map<int, T>& objects, const string prompt)
             return id;
         cout << "Объект с id " << id << " не найден.\n";
     }
+}
+
+template <typename T>
+void showFound(const unordered_map<int, T>& objects, const set<int>& ids, const string& kind)
+{
+    cout << "Найдено " << kind << ": " << ids.size() << "\n";
+    printObjects(objects, ids);
 }
 
 void addPipe(GasNetwork& network)
@@ -96,8 +109,7 @@ void changeStationShops(CompressorStation& station, bool start, int count)
 
 void editStationShops(CompressorStation& station)
 {
-    cout << "1. Запустить цехи\n2. Остановить цехи\n0. Назад\n";
-    int choice = readNumber("Выберите действие: ", 0, 2);
+    int choice = readMenuChoice("1. Запустить цехи\n2. Остановить цехи\n0. Назад\n", 2);
     if (choice == 0)
         return;
     bool start = choice == 1;
@@ -130,11 +142,16 @@ void deleteStation(GasNetwork& network)
 
 bool chooseFoundIds(set<int>& ids)
 {
-    cout << "1. Все найденные\n2. Выбрать по id\n0. Отмена\n";
-    int choice = readNumber("Применить к: ", 0, 2);
+    int choice = readMenuChoice("1. Все найденные\n2. Выбрать по id\n0. Отмена\n", 2);
     if (choice == 2)
         ids = readIdsFrom(ids);
     return choice != 0 && !ids.empty();
+}
+
+void setRepairBatch(GasNetwork& network, const set<int>& ids)
+{
+    network.setPipesUnderRepair(ids, readYesNo("Труба в ремонте? (1-да/0-нет): "));
+    cout << "Изменено труб: " << ids.size() << "\n";
 }
 
 bool confirmBatchDeletion(const string& kind, size_t count)
@@ -145,37 +162,35 @@ bool confirmBatchDeletion(const string& kind, size_t count)
     return false;
 }
 
+void deletePipesBatch(GasNetwork& network, const set<int>& ids)
+{
+    if (!confirmBatchDeletion("труб", ids.size()))
+        return;
+    network.removePipes(ids);
+    cout << "Удалено труб: " << ids.size() << "\n";
+}
+
 void editPipesBatch(GasNetwork& network, set<int>& ids)
 {
-    cout << "Пакетное редактирование найденных труб:\n"
-         << "1. Изменить признак «в ремонте»\n2. Удалить\n0. Назад\n";
-    int action = readNumber("Выберите действие: ", 0, 2);
+    int action = readMenuChoice("Пакетное редактирование найденных труб:\n"
+                                "1. Изменить признак «в ремонте»\n2. Удалить\n0. Назад\n", 2);
     if (action == 0 || !chooseFoundIds(ids))
         return;
-
-    if (action == 1) {
-        network.setPipesUnderRepair(ids, readYesNo("Труба в ремонте? (1-да/0-нет): "));
-        cout << "Изменено труб: " << ids.size() << "\n";
-    }
-    else if (confirmBatchDeletion("труб", ids.size())) {
-        network.removePipes(ids);
-        cout << "Удалено труб: " << ids.size() << "\n";
-    }
+    if (action == 1)
+        setRepairBatch(network, ids);
+    else
+        deletePipesBatch(network, ids);
 }
 
 void searchPipes(GasNetwork& network)
 {
-    cout << "Поиск труб:\n1. По названию\n2. По признаку «в ремонте»\n0. Назад\n";
-    int choice = readNumber("Выберите фильтр: ", 0, 2);
+    int choice = readMenuChoice("Поиск труб:\n1. По названию\n2. По признаку «в ремонте»\n0. Назад\n", 2);
     if (choice == 0)
         return;
-    set<int> ids;
-    if (choice == 1)
-        ids = network.findPipesByName(readNonEmptyLine("Часть названия: "));
-    else
-        ids = network.findPipesByRepair(readYesNo("Искать трубы в ремонте? (1-да/0-нет): "));
-    cout << "Найдено труб: " << ids.size() << "\n";
-    printObjects(network.getPipes(), ids);
+    set<int> ids = (choice == 1)
+        ? network.findPipesByName(readNonEmptyLine("Часть названия: "))
+        : network.findPipesByRepair(readYesNo("Искать трубы в ремонте? (1-да/0-нет): "));
+    showFound(network.getPipes(), ids, "труб");
     if (!ids.empty())
         editPipesBatch(network, ids);
 }
@@ -208,40 +223,35 @@ void changeStationsShopsBatch(GasNetwork& network, const set<int>& ids, bool sta
 
 void editStationsBatch(GasNetwork& network, set<int>& ids)
 {
-    cout << "Пакетное редактирование найденных КС:\n"
-         << "1. Запустить цехи на выбранных КС\n2. Остановить цехи на выбранных КС\n"
-         << "3. Удалить\n0. Назад\n";
-    int action = readNumber("Выберите действие: ", 0, 3);
+    int action = readMenuChoice("Пакетное редактирование найденных КС:\n"
+                            "1. Запустить цехи на выбранных КС\n"
+                            "2. Остановить цехи на выбранных КС\n"
+                            "3. Удалить\n0. Назад\n", 3);
     if (action == 0 || !chooseFoundIds(ids))
         return;
-
     if (action == 3) {
         deleteStationsBatch(network, ids);
         return;
     }
-
     changeStationsShopsBatch(network, ids, action == 1);
+}
+
+set<int> findStationsByPercentRange(const GasNetwork& network)
+{
+    double minPercent = readNumber("Процент незадействованных цехов от (0..100): ", 0.0, 100.0);
+    double maxPercent = readNumber("до (не меньше нижней границы, не больше 100): ", minPercent, 100.0);
+    return network.findStationsByUnusedPercent(minPercent, maxPercent);
 }
 
 void searchStations(GasNetwork& network)
 {
-    cout << "Поиск КС:\n1. По названию\n2. По проценту незадействованных цехов\n0. Назад\n";
-    int choice = readNumber("Выберите фильтр: ", 0, 2);
+    int choice = readMenuChoice("Поиск КС:\n1. По названию\n2. По проценту незадействованных цехов\n0. Назад\n", 2);
     if (choice == 0)
         return;
-
-    set<int> ids;
-    if (choice == 1) {
-        ids = network.findStationsByName(readNonEmptyLine("Часть названия: "));
-    }
-    else {
-        double minPercent = readNumber("Процент незадействованных цехов от (0..100): ", 0.0, 100.0);
-        double maxPercent = readNumber("до (не меньше нижней границы, не больше 100): ", minPercent, 100.0);
-        ids = network.findStationsByUnusedPercent(minPercent, maxPercent);
-    }
-
-    cout << "Найдено КС: " << ids.size() << "\n";
-    printObjects(network.getStations(), ids);
+    set<int> ids = (choice == 1)
+        ? network.findStationsByName(readNonEmptyLine("Часть названия: "))
+        : findStationsByPercentRange(network);
+    showFound(network.getStations(), ids, "КС");
     if (!ids.empty())
         editStationsBatch(network, ids);
 }
@@ -266,18 +276,11 @@ void loadData(GasNetwork& network)
 
 void printMenu()
 {
-    cout << "\n1. Добавить трубу\n"
-        << "2. Добавить КС\n"
-        << "3. Просмотр всех объектов\n"
-        << "4. Редактировать трубу\n"
-        << "5. Редактировать КС\n"
-        << "6. Удалить трубу\n"
-        << "7. Удалить КС\n"
-        << "8. Поиск и пакетное редактирование труб\n"
-        << "9. Поиск и пакетное редактирование КС\n"
-        << "10. Сохранить\n"
-        << "11. Загрузить\n"
-        << "0. Выход\n";
+    cout << "\n1. Добавить трубу\n2. Добавить КС\n3. Просмотр всех объектов\n"
+        << "4. Редактировать трубу\n5. Редактировать КС\n6. Удалить трубу\n"
+        << "7. Удалить КС\n8. Поиск и пакетное редактирование труб\n"
+        << "9. Поиск и пакетное редактирование КС\n10. Сохранить\n"
+        << "11. Загрузить\n0. Выход\n";
 }
 
 int main()
