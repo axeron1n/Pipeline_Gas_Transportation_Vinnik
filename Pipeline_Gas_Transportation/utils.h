@@ -5,6 +5,27 @@
 #include <string>
 #include <unordered_map>
 
+class redirect_output_wrapper {
+    std::ostream& stream;
+    std::streambuf* const old_buf;
+
+public:
+    redirect_output_wrapper(std::ostream& src)
+        : stream(src), old_buf(src.rdbuf())
+    {
+    }
+
+    ~redirect_output_wrapper()
+    {
+        stream.rdbuf(old_buf);
+    }
+
+    void redirect(std::ostream& dest)
+    {
+        stream.rdbuf(dest.rdbuf());
+    }
+};
+
 std::string readLine(const std::string& prompt);
 std::string readNonEmptyLine(const std::string& prompt);
 double readPositiveDouble(const std::string& prompt);
@@ -33,12 +54,15 @@ bool readValuesLine(std::istream& in, Values&... values)
 
 // Читает число типа T из диапазона [minValue, maxValue], пока ввод не станет корректным
 template <typename T>
-T readNumber(const std::string& prompt, T minValue, T maxValue)
+T readNumber(const std::string& prompt, T minValue, T maxValue, bool logValue = true)
 {
     while (true) {
         T value{};
-        if (tryParse(readLine(prompt), value) && value >= minValue && value <= maxValue)
+        if (tryParse(readLine(prompt), value) && value >= minValue && value <= maxValue) {
+            if (logValue)
+                std::cerr << value << '\n';
             return value;
+        }
         std::cout << "Некорректный ввод, повторите.\n";
     }
 }

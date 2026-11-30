@@ -24,8 +24,10 @@ string readNonEmptyLine(const string& prompt)
 {
     while (true) {
         string line = readLine(prompt);
-        if (hasText(line))
+        if (hasText(line)) {
+            cerr << line << '\n';
             return line;
+        }
         cout << "Строка не должна быть пустой.\n";
     }
 }
@@ -36,6 +38,7 @@ bool readObjectHeader(istream& in, int& id, string& name)
         return false;
     if (name.back() == '\r')
         name.pop_back();
+    cerr << name << '\n';
     return true;
 }
 

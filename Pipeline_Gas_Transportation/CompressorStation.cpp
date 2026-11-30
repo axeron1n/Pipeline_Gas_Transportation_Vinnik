@@ -14,7 +14,7 @@ bool CompressorStation::readFromConsole()
     name = readNonEmptyLine("Название КС: ");
     shopCount = readNumber("Количество цехов: ", 1, numeric_limits<int>::max());
     shopsInWork = readNumber("Количество цехов в работе (0.." + to_string(shopCount) + "): ", 0, shopCount);
-    stationClass = readNumber("Класс станции: ", 0, numeric_limits<int>::max());
+    stationClass = readNumber("Класс станции: ", 0, numeric_limits<int>::max(), false);
     id = ++maxId;
     return true;
 }

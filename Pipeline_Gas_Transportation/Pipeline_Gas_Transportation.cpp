@@ -1,4 +1,7 @@
 ﻿#include "GasNetwork.h"
+#include <chrono>
+#include <format>
+#include <fstream>
 #include "utils.h"
 #include <algorithm>
 #include <iostream>
@@ -283,6 +286,12 @@ int main()
     SetConsoleOutputCP(CP_UTF8);
     SetConsoleCP(CP_UTF8);
 #endif
+
+    string time = std::format("{:%d_%m_%Y %H_%M_%S}", chrono::system_clock::now());
+    ofstream logfile("log_" + time + ".txt");
+    redirect_output_wrapper cerr_out(cerr);
+    if (logfile)
+        cerr_out.redirect(logfile);
 
     GasNetwork network;
 
