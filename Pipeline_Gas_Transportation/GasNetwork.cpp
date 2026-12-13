@@ -30,12 +30,48 @@ CompressorStation& GasNetwork::getStation(int id)
 
 bool GasNetwork::removePipe(int id)
 {
+    disconnectPipe(id);
     return pipes.erase(id) > 0;
 }
 
 bool GasNetwork::removeStation(int id)
 {
-    return stations.erase(id) > 0;
+    if (stations.erase(id) == 0)
+        return false;
+    erase_if(connections, [id](const auto& entry) {
+        const auto& connection = entry.second;
+        return connection.fromStationId == id || connection.toStationId == id;
+    });
+    return true;
+}
+
+int GasNetwork::findFreePipe(int diameter) const
+{
+    int selectedId = 0;
+    for (const auto& [id, pipe] : pipes) {
+        if (pipe.getDiameter() == diameter && !connections.contains(id) && (selectedId == 0 || id < selectedId))
+        selectedId = id;
+    }
+    return selectedId;
+}
+
+bool GasNetwork::connectPipe(int pipeId, int fromStationId, int toStationId)
+{
+    const auto pipe = pipes.find(pipeId);
+    if (pipe == pipes.end() || !Pipe::isSupportedDiameter(pipe->second.getDiameter())
+        || fromStationId == toStationId || !stations.contains(fromStationId) || !stations.contains(toStationId))
+        return false;
+    return connections.emplace(pipeId, PipeConnection{fromStationId, toStationId}).second;
+}
+
+bool GasNetwork::disconnectPipe(int pipeId)
+{
+    return connections.erase(pipeId) > 0;
+}
+
+const map<int, PipeConnection>& GasNetwork::getConnections() const
+{
+    return connections;
 }
 
 void GasNetwork::setPipesUnderRepair(const set<int>& ids, bool underRepair)
@@ -47,7 +83,7 @@ void GasNetwork::setPipesUnderRepair(const set<int>& ids, bool underRepair)
 void GasNetwork::removePipes(const set<int>& ids)
 {
     for (int id : ids)
-        pipes.erase(id);
+        removePipe(id);
 }
 
 const unordered_map<int, Pipe>& GasNetwork::getPipes() const
@@ -134,6 +170,7 @@ bool GasNetwork::load(const string& filename)
         return false;
     pipes.swap(loadedPipes);
     stations.swap(loadedStations);
+    connections.clear();
     Pipe::maxId = maxPipeId;
     CompressorStation::maxId = maxStationId;
     return true;

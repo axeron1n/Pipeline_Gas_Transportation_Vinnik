@@ -2,9 +2,15 @@
 #include "CompressorStation.h"
 #include "Pipe.h"
 #include <fstream>
+#include <map>
 #include <set>
 #include <string>
 #include <unordered_map>
+
+struct PipeConnection {
+    int fromStationId;
+    int toStationId;
+};
 
 class GasNetwork {
 public:
@@ -16,6 +22,11 @@ public:
 
     bool removePipe(int id);
     bool removeStation(int id);
+
+    int findFreePipe(int diameter) const;
+    bool connectPipe(int pipeId, int fromStationId, int toStationId);
+    bool disconnectPipe(int pipeId);
+    const std::map<int, PipeConnection>& getConnections() const;
 
     void setPipesUnderRepair(const std::set<int>& ids, bool underRepair);
     void removePipes(const std::set<int>& ids);
@@ -33,6 +44,7 @@ public:
 private:
     std::unordered_map<int, Pipe> pipes;
     std::unordered_map<int, CompressorStation> stations;
+    std::map<int, PipeConnection> connections;
 
     void savePipes(std::ofstream& out) const;
     void saveStations(std::ofstream& out) const;

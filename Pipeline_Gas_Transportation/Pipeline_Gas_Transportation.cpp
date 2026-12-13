@@ -24,8 +24,8 @@ int readMenuChoice(const string& menu, int maxChoice)
 }
 
 // Просит id существующего объекта, пока не введут верный; 0 - отмена
-template <typename T>
-int readExistingId(const unordered_map<int, T>& objects, const string prompt)
+template <typename Map>
+int readExistingId(const Map& objects, const string& prompt)
 {
     if (objects.empty()) {
         cout << "Список пуст.\n";
@@ -46,15 +46,16 @@ void showFound(const unordered_map<int, T>& objects, const set<int>& ids, const 
     printObjects(objects, ids);
 }
 
-void addPipe(GasNetwork& network)
+int addPipe(GasNetwork& network, int diameter = 0)
 {
     Pipe pipe;
-    if (!pipe.readFromConsole()) {
-        cout << " Не удалось добавить трубу: достигнут предел ID.\n";
-        return;
+    if (!pipe.readFromConsole(diameter)) {
+        cout << " Не удалось добавить трубу.\n";
+        return 0;
     }
     const Pipe& added = network.addPipe(move(pipe));
     cout << "Добавлено: " << added << "\n";
+    return added.getId();
 }
 
 void addStation(GasNetwork& network)
@@ -274,13 +275,73 @@ void loadData(GasNetwork& network)
         cout << "Не удалось загрузить данные из файла «" << fileName << "».\n";
 }
 
+void connectStations(GasNetwork& network)
+{
+    const auto& stations = network.getStations();
+    if (stations.size() < 2) {
+        cout << "Для соединения нужны как минимум две КС.\n";
+        return;
+    }
+    printObjects(stations);
+    const int fromId = readExistingId(stations, "id КС входа");
+    if (fromId == 0)
+        return;
+    const int toId = readExistingId(stations, "id КС выхода");
+    if (toId == 0)
+        return;
+    if (fromId == toId) {
+        cout << "КС входа и выхода должны быть разными.\n";
+        return;
+    }
+
+    const int diameter = Pipe::readDiameter();
+    int pipeId = network.findFreePipe(diameter);
+    if (pipeId == 0) {
+        cout << "Свободной трубы диаметром " << diameter << " мм нет. Создаём трубу.\n";
+        pipeId = addPipe(network, diameter);
+        if (pipeId == 0)
+            return;
+    }
+    if (network.connectPipe(pipeId, fromId, toId))
+        cout << "Соединено: КС " << fromId << " -> КС " << toId << " (труба id=" << pipeId << ").\n";
+    else
+        cout << "Не удалось соединить КС.\n";
+}
+
+void showConnections(const GasNetwork& network)
+{
+    const auto& connections = network.getConnections();
+    if (connections.empty()) {
+        cout << "В сети нет соединений.\n";
+        return;
+    }
+    cout << "Соединения (" << connections.size() << "):\n";
+    for (const auto& [pipeId, connection] : connections) {
+        const auto& pipe = network.getPipes().at(pipeId);
+        cout << "КС " << connection.fromStationId << " -> КС " << connection.toStationId
+            << " (труба id=" << pipeId << ", " << pipe.getDiameter() << " мм).\n";
+    }
+}
+
+void disconnectStations(GasNetwork& network)
+{
+    const auto& connections = network.getConnections();
+    showConnections(network);
+    if (connections.empty())
+        return;
+    const int pipeId = readExistingId(connections, "id трубы для отсоединения");
+    if (pipeId != 0 && network.disconnectPipe(pipeId))
+        cout << "Соединение удалено. Труба id=" << pipeId << " свободна.\n";
+}
+
 void printMenu()
 {
     cout << "\n1. Добавить трубу\n2. Добавить КС\n3. Просмотр всех объектов\n"
         << "4. Редактировать трубу\n5. Редактировать КС\n6. Удалить трубу\n"
         << "7. Удалить КС\n8. Поиск и пакетное редактирование труб\n"
         << "9. Поиск и пакетное редактирование КС\n10. Сохранить\n"
-        << "11. Загрузить\n0. Выход\n";
+        << "11. Загрузить\n12. Соединить КС трубой\n13. Показать соединения\n"
+        << "14. Отсоединить трубу\n0. Выход\n";
 }
 
 int main()
@@ -300,7 +361,7 @@ int main()
 
     while (true) {
         printMenu();
-        switch (readNumber("Выберите действие: ", 0, 11)) {
+        switch (readNumber("Выберите действие: ", 0, 14)) {
         case 1:
             addPipe(network);
             break;
@@ -333,6 +394,15 @@ int main()
             break;
         case 11:
             loadData(network);
+            break;
+        case 12:
+            connectStations(network);
+            break;
+        case 13:
+            showConnections(network);
+            break;
+        case 14:
+            disconnectStations(network);
             break;
         case 0:
             return 0;
