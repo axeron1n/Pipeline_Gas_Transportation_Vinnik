@@ -334,6 +334,23 @@ void disconnectStations(GasNetwork& network)
         cout << "Соединение удалено. Труба id=" << pipeId << " свободна.\n";
 }
 
+void showTopologicalOrder(const GasNetwork& network)
+{
+    const auto order = network.topologicalSort();
+    if (!order) {
+        cout << "В сети есть цикл. Топологическая сортировка невозможна.\n";
+        return;
+    }
+    if (order->empty()) {
+        cout << "В сети нет КС.\n";
+        return;
+    }
+    cout << "Топологический порядок КС (id):";
+    for (int id : *order)
+        cout << " " << id;
+    cout << "\n";
+}
+
 void printMenu()
 {
     cout << "\n1. Добавить трубу\n2. Добавить КС\n3. Просмотр всех объектов\n"
@@ -341,7 +358,7 @@ void printMenu()
         << "7. Удалить КС\n8. Поиск и пакетное редактирование труб\n"
         << "9. Поиск и пакетное редактирование КС\n10. Сохранить\n"
         << "11. Загрузить\n12. Соединить КС трубой\n13. Показать соединения\n"
-        << "14. Отсоединить трубу\n0. Выход\n";
+        << "14. Отсоединить трубу\n15. Топологическая сортировка\n0. Выход\n";
 }
 
 int main()
@@ -361,7 +378,7 @@ int main()
 
     while (true) {
         printMenu();
-        switch (readNumber("Выберите действие: ", 0, 14)) {
+        switch (readNumber("Выберите действие: ", 0, 15)) {
         case 1:
             addPipe(network);
             break;
@@ -403,6 +420,9 @@ int main()
             break;
         case 14:
             disconnectStations(network);
+            break;
+        case 15:
+            showTopologicalOrder(network);
             break;
         case 0:
             return 0;

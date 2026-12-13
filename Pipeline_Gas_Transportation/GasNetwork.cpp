@@ -1,7 +1,9 @@
 #include "GasNetwork.h"
 #include "utils.h"
 #include <algorithm>
+#include <functional>
 #include <limits>
+#include <queue>
 #include <utility>
 
 using namespace std;
@@ -72,6 +74,40 @@ bool GasNetwork::disconnectPipe(int pipeId)
 const map<int, PipeConnection>& GasNetwork::getConnections() const
 {
     return connections;
+}
+
+optional<vector<int>> GasNetwork::topologicalSort() const
+{
+    unordered_map<int, size_t> inDegree;
+    unordered_map<int, vector<int>> outgoing;
+    for (const auto& [id, station] : stations)
+        inDegree.emplace(id, 0);
+    for (const auto& [pipeId, connection] : connections) {
+        outgoing[connection.fromStationId].push_back(connection.toStationId);
+        ++inDegree.at(connection.toStationId);
+    }
+
+    // Алгоритм Кана: из доступных КС первой выбираем КС с меньшим id
+    priority_queue<int, vector<int>, greater<int>> ready;
+    for (const auto& [id, degree] : inDegree)
+        if (degree == 0)
+            ready.push(id);
+    vector<int> order;
+    order.reserve(stations.size());
+    while (!ready.empty()) {
+        const int id = ready.top();
+        ready.pop();
+        order.push_back(id);
+        const auto next = outgoing.find(id);
+        if (next != outgoing.end())
+            for (int toId : next->second)
+                if (--inDegree.at(toId) == 0)
+                    ready.push(toId);
+    }
+
+    if (order.size() != stations.size())
+        return nullopt;
+    return order;
 }
 
 void GasNetwork::setPipesUnderRepair(const set<int>& ids, bool underRepair)

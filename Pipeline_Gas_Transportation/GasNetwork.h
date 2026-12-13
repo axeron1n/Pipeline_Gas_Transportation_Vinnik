@@ -3,9 +3,11 @@
 #include "Pipe.h"
 #include <fstream>
 #include <map>
+#include <optional>
 #include <set>
 #include <string>
 #include <unordered_map>
+#include <vector>
 
 struct PipeConnection {
     int fromStationId;
@@ -27,6 +29,7 @@ public:
     bool connectPipe(int pipeId, int fromStationId, int toStationId);
     bool disconnectPipe(int pipeId);
     const std::map<int, PipeConnection>& getConnections() const;
+    std::optional<std::vector<int>> topologicalSort() const;
 
     void setPipesUnderRepair(const std::set<int>& ids, bool underRepair);
     void removePipes(const std::set<int>& ids);
