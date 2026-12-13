@@ -5,10 +5,14 @@
 
 class Pipe {
 public:
-    bool readFromConsole();
+    bool readFromConsole(int presetDiameter = 0);
+
+    static int readDiameter();
+    static bool isSupportedDiameter(double diameter);
 
     int getId() const;
     const std::string& getName() const;
+    double getDiameter() const;
 
     bool isUnderRepair() const;
     void setUnderRepair(bool value);

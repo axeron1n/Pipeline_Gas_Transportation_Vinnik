@@ -7,16 +7,33 @@ using namespace std;
 
 int Pipe::maxId = 0;
 
-bool Pipe::readFromConsole()
+bool Pipe::readFromConsole(int presetDiameter)
 {
-    if (maxId == numeric_limits<int>::max())
+    if (maxId == numeric_limits<int>::max() || (presetDiameter != 0 && !isSupportedDiameter(presetDiameter)))
         return false;
     markName = readNonEmptyLine("Километровая отметка (название) трубы: ");
     lengthKm = readPositiveDouble("Длина трубы, км: ");
-    diameterMm = readPositiveDouble("Диаметр трубы, мм: ");
+    diameterMm = presetDiameter == 0 ? readDiameter() : presetDiameter;
     underRepair = readYesNo("Труба в ремонте? (1-да/0-нет): ");
     id = ++maxId;
     return true;
+}
+
+int Pipe::readDiameter()
+{
+    while (true) {
+        int diameter = readNumber("Диаметр трубы (500, 700, 1000 или 1400 мм): ", 500, 1400, false);
+        if (isSupportedDiameter(diameter)) {
+            cerr << diameter << '\n';
+            return diameter;
+        }
+        cout << "Выберите один из указанных диаметров.\n";
+    }
+}
+
+bool Pipe::isSupportedDiameter(double diameter)
+{
+    return diameter == 500 || diameter == 700 || diameter == 1000 || diameter == 1400;
 }
 
 int Pipe::getId() const
@@ -27,6 +44,11 @@ int Pipe::getId() const
 const string& Pipe::getName() const
 {
     return markName;
+}
+
+double Pipe::getDiameter() const
+{
+    return diameterMm;
 }
 
 bool Pipe::isUnderRepair() const
