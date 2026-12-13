@@ -1,5 +1,6 @@
 ﻿#include "GasNetwork.h"
 #include <chrono>
+#include <ctime>
 #include <format>
 #include <fstream>
 #include "utils.h"
@@ -368,11 +369,28 @@ int main()
     SetConsoleCP(CP_UTF8);
 #endif
 
-    string time = std::format("{:%d_%m_%Y %H_%M_%S}", chrono::system_clock::now());
+    const auto now = chrono::system_clock::now();
+    const auto seconds = chrono::floor<chrono::seconds>(now);
+    const auto micros = chrono::duration_cast<chrono::microseconds>(now - seconds).count();
+    const std::time_t timestamp = chrono::system_clock::to_time_t(seconds);
+
+    std::tm local{};
+    char date[32]{};
+#ifdef _WIN32
+    const bool localOk = ::localtime_s(&local, &timestamp) == 0;
+#else
+    const bool localOk = ::localtime_r(&timestamp, &local) != nullptr;
+#endif
+
+    const string time = localOk && std::strftime(date, sizeof(date), "%d_%m_%Y %H_%M_%S", &local)
+        ? std::format("{}.{:06}", date, micros)
+        : std::format("timestamp_{}", now.time_since_epoch().count());
+    
     ofstream logfile("log_" + time + ".txt");
     redirect_output_wrapper cerr_out(cerr);
     if (logfile)
         cerr_out.redirect(logfile);
+    cerr.precision(numeric_limits<double>::max_digits10);
 
     GasNetwork network;
 
