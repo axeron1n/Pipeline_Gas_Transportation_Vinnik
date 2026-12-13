@@ -169,7 +169,9 @@ bool GasNetwork::save(const string& filename) const
     out.precision(numeric_limits<double>::max_digits10);
     savePipes(out);
     saveStations(out);
-    return out.good();
+    saveConnections(out);
+    out.close();
+    return !out.fail();
 }
 
 template <typename T>
@@ -195,18 +197,15 @@ bool GasNetwork::load(const string& filename)
     ifstream in(filename);
     if (!in)
         return false;
-    unordered_map<int, Pipe> loadedPipes;
-    unordered_map<int, CompressorStation> loadedStations;
+    GasNetwork loaded;
     int maxPipeId = Pipe::maxId;
     int maxStationId = CompressorStation::maxId;
-    if (!loadObjects(in, loadedPipes, maxPipeId) || !loadObjects(in, loadedStations, maxStationId))
+    if (!loadObjects(in, loaded.pipes, maxPipeId) || !loadObjects(in, loaded.stations, maxStationId)
+        || !loaded.loadConnections(in))
         return false;
-    in >> ws;
-    if (in.bad() || !in.eof())
-        return false;
-    pipes.swap(loadedPipes);
-    stations.swap(loadedStations);
-    connections.clear();
+    pipes.swap(loaded.pipes);
+    stations.swap(loaded.stations);
+    connections.swap(loaded.connections);
     Pipe::maxId = maxPipeId;
     CompressorStation::maxId = maxStationId;
     return true;
@@ -224,4 +223,33 @@ void GasNetwork::saveStations(ofstream& out) const
     out << stations.size() << "\n";
     for (const auto& [id, station] : stations)
         station.save(out);
+}
+
+void GasNetwork::saveConnections(ofstream& out) const
+{
+    out << "CONNECTIONS " << connections.size() << "\n";
+    for (const auto& [pipeId, connection] : connections)
+        out << pipeId << " " << connection.fromStationId << " " << connection.toStationId << "\n";
+}
+
+bool GasNetwork::loadConnections(ifstream& in)
+{
+    in >> ws;
+    if (in.bad())
+        return false;
+    if (in.eof())
+        return true;
+    string section;
+    int count = 0;
+    if (!readValuesLine(in, section, count) || section != "CONNECTIONS"
+        || count < 0 || static_cast<size_t>(count) > pipes.size())
+        return false;
+    for (int i = 0; i < count; ++i) {
+        int pipeId = 0, fromId = 0, toId = 0;
+        if (!readValuesLine(in, pipeId, fromId, toId) || !connectPipe(pipeId, fromId, toId))
+            return false;
+    }
+
+    in >> ws;
+    return !in.bad() && in.eof();
 }

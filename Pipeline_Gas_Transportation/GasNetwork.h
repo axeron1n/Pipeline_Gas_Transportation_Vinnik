@@ -51,4 +51,6 @@ private:
 
     void savePipes(std::ofstream& out) const;
     void saveStations(std::ofstream& out) const;
+    void saveConnections(std::ofstream& out) const;
+    bool loadConnections(std::ifstream& in);
 };
