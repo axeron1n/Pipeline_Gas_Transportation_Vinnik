@@ -38,7 +38,6 @@ bool readObjectHeader(istream& in, int& id, string& name)
         return false;
     if (name.back() == '\r')
         name.pop_back();
-    cerr << name << '\n';
     return true;
 }
 
