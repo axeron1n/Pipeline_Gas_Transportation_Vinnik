@@ -110,6 +110,73 @@ optional<vector<int>> GasNetwork::topologicalSort() const
     return order;
 }
 
+optional<int64_t> GasNetwork::maxFlow(int sourceId, int sinkId) const
+{
+    if (!stations.contains(sourceId) || !stations.contains(sinkId))
+        return nullopt;
+    if (sourceId == sinkId)
+        return 0;
+    struct ResidualEdge {
+        int from;
+        int to;
+        int64_t capacity;
+    };
+    vector<ResidualEdge> edges;
+    unordered_map<int, vector<size_t>> outgoing;
+    for (const auto& [pipeId, connection] : connections) {
+        const auto capacity = pipes.at(pipeId).getCapacity();
+        if (!capacity)
+            return nullopt;
+        if (*capacity == 0)
+            continue;
+        const auto [from, to] = connection;
+        outgoing[from].push_back(edges.size());
+        edges.push_back({from, to, *capacity});
+        outgoing[to].push_back(edges.size());
+        edges.push_back({to, from, 0});
+    }
+
+    // Эдмондс — Карп. Поиск в ширину находит кратчайший увеличивающий путь по числу рёбер.
+    int64_t total = 0;
+    while (true) {
+        unordered_map<int, size_t> previousEdge{{sourceId, edges.size()}};
+        queue<int> pending;
+        pending.push(sourceId);
+        while (!pending.empty() && !previousEdge.contains(sinkId)) {
+            const int station = pending.front();
+            pending.pop();
+            const auto links = outgoing.find(station);
+            if (links == outgoing.end())
+                continue;
+            for (size_t edgeId : links->second) {
+                const auto& edge = edges[edgeId];
+                if (edge.capacity > 0 && previousEdge.emplace(edge.to, edgeId).second)
+                    pending.push(edge.to);
+            }
+        }
+        if (!previousEdge.contains(sinkId))
+            return total;
+        int64_t added = numeric_limits<int64_t>::max();
+        for (int station = sinkId; station != sourceId;) {
+            const auto& edge = edges[previousEdge.at(station)];
+            added = min(added, edge.capacity);
+            station = edge.from;
+        }
+        if (added > numeric_limits<int64_t>::max() - total)
+            return nullopt;
+        total += added;
+
+        for (int station = sinkId; station != sourceId;) {
+            const size_t edgeId = previousEdge.at(station);
+            auto& edge = edges[edgeId];
+            edge.capacity -= added;
+            // Прямое и обратное рёбра хранятся соседней парой
+            edges[edgeId ^ 1].capacity += added;
+            station = edge.from;
+        }
+    }
+}
+
 void GasNetwork::setPipesUnderRepair(const set<int>& ids, bool underRepair)
 {
     for (int id : ids)

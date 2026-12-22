@@ -1,6 +1,7 @@
 #pragma once
 #include "CompressorStation.h"
 #include "Pipe.h"
+#include <cstdint>
 #include <fstream>
 #include <map>
 #include <optional>
@@ -30,6 +31,7 @@ public:
     bool disconnectPipe(int pipeId);
     const std::map<int, PipeConnection>& getConnections() const;
     std::optional<std::vector<int>> topologicalSort() const;
+    std::optional<std::int64_t> maxFlow(int sourceId, int sinkId) const;
 
     void setPipesUnderRepair(const std::set<int>& ids, bool underRepair);
     void removePipes(const std::set<int>& ids);

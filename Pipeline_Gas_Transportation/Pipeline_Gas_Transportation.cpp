@@ -7,6 +7,7 @@
 #include <algorithm>
 #include <iostream>
 #include <limits>
+#include <optional>
 #include <string>
 #include <unordered_map>
 #include <set>
@@ -352,6 +353,41 @@ void showTopologicalOrder(const GasNetwork& network)
     cout << "\n";
 }
 
+optional<pair<int, int>> readRouteEndpoints(const GasNetwork& network)
+{
+    const auto& stations = network.getStations();
+    if (stations.empty()) {
+        cout << "В сети нет КС.\n";
+        return nullopt;
+    }
+    printObjects(stations);
+    const int sourceId = readExistingId(stations, "id начальной КС");
+    if (sourceId == 0)
+        return nullopt;
+    const int destinationId = readExistingId(stations, "id конечной КС");
+    if (destinationId == 0)
+        return nullopt;
+    return pair{sourceId, destinationId};
+}
+
+void showMaxFlow(const GasNetwork& network)
+{
+    const auto endpoints = readRouteEndpoints(network);
+    if (!endpoints)
+        return;
+    const auto [source, sink] = *endpoints;
+    if (source == sink) {
+        cout << "Начальная и конечная КС должны быть разными.\n";
+        return;
+    }
+    const auto flow = network.maxFlow(source, sink);
+    if (!flow) {
+        cout << "Пропускная способность превышает диапазон расчета.\n";
+        return;
+    }
+    cout << "Максимальный поток: " << *flow << " усл. ед.\n";
+}
+
 void printMenu()
 {
     cout << "\n1. Добавить трубу\n2. Добавить КС\n3. Просмотр всех объектов\n"
@@ -359,7 +395,8 @@ void printMenu()
         << "7. Удалить КС\n8. Поиск и пакетное редактирование труб\n"
         << "9. Поиск и пакетное редактирование КС\n10. Сохранить\n"
         << "11. Загрузить\n12. Соединить КС трубой\n13. Показать соединения\n"
-        << "14. Отсоединить трубу\n15. Топологическая сортировка\n0. Выход\n";
+        << "14. Отсоединить трубу\n15. Топологическая сортировка\n"
+        << "16. Максимальный поток между КС\n0. Выход\n";
 }
 
 int main()
@@ -396,7 +433,7 @@ int main()
 
     while (true) {
         printMenu();
-        switch (readNumber("Выберите действие: ", 0, 15)) {
+        switch (readNumber("Выберите действие: ", 0, 16)) {
         case 1:
             addPipe(network);
             break;
@@ -441,6 +478,9 @@ int main()
             break;
         case 15:
             showTopologicalOrder(network);
+            break;
+        case 16:
+            showMaxFlow(network);
             break;
         case 0:
             return 0;
