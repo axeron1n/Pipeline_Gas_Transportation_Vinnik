@@ -51,6 +51,27 @@ double Pipe::getDiameter() const
     return diameterMm;
 }
 
+double Pipe::getPathWeight() const
+{
+    return underRepair ? numeric_limits<double>::infinity() : lengthKm;
+}
+
+optional<int64_t> Pipe::getCapacity() const
+{
+    if (underRepair)
+        return 0;
+    
+    constexpr long double scale = 1'000'000.0L;
+    const long double diameterM = diameterMm / 1000.0L;
+    const long double lengthRoot = sqrt(static_cast<long double>(lengthKm)) * sqrt(1000.0L);
+    // d² × √d / √L = √(d⁵/L). Диаметр и длина приведены к метрам.
+    const long double capacity = round(scale * diameterM * diameterM * sqrt(diameterM) / lengthRoot);
+    const long double limit = ldexp(1.0L, numeric_limits<int64_t>::digits);
+    if (!isfinite(capacity) || capacity >= limit)
+        return nullopt;
+    return static_cast<int64_t>(capacity);
+}
+
 bool Pipe::isUnderRepair() const
 {
     return underRepair;

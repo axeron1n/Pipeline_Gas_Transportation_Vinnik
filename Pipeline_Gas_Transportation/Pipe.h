@@ -1,6 +1,8 @@
 #pragma once
+#include <cstdint>
 #include <fstream>
 #include <iostream>
+#include <optional>
 #include <string>
 
 class Pipe {
@@ -13,6 +15,8 @@ public:
     int getId() const;
     const std::string& getName() const;
     double getDiameter() const;
+    double getPathWeight() const;
+    std::optional<std::int64_t> getCapacity() const;
 
     bool isUnderRepair() const;
     void setUnderRepair(bool value);
