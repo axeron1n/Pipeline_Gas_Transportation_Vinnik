@@ -15,6 +15,12 @@ struct PipeConnection {
     int toStationId;
 };
 
+struct ShortestPath {
+    long double lengthKm = 0;
+    std::vector<int> stationIds;
+    std::vector<int> pipeIds;
+};
+
 class GasNetwork {
 public:
     const Pipe& addPipe(Pipe pipe);
@@ -32,6 +38,7 @@ public:
     const std::map<int, PipeConnection>& getConnections() const;
     std::optional<std::vector<int>> topologicalSort() const;
     std::optional<std::int64_t> maxFlow(int sourceId, int sinkId) const;
+    std::optional<ShortestPath> shortestPath(int sourceId, int destinationId) const;
 
     void setPipesUnderRepair(const std::set<int>& ids, bool underRepair);
     void removePipes(const std::set<int>& ids);

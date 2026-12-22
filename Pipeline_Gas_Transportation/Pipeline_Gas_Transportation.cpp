@@ -1,5 +1,6 @@
 ﻿#include "GasNetwork.h"
 #include <chrono>
+#include <cmath>
 #include <ctime>
 #include <format>
 #include <fstream>
@@ -388,6 +389,28 @@ void showMaxFlow(const GasNetwork& network)
     cout << "Максимальный поток: " << *flow << " усл. ед.\n";
 }
 
+void showShortestPath(const GasNetwork& network)
+{
+    const auto endpoints = readRouteEndpoints(network);
+    if (!endpoints)
+        return;
+    const auto [source, destination] = *endpoints;
+    const auto path = network.shortestPath(source, destination);
+    if (!path) {
+        cout << "Маршрут между выбранными КС отсутствует.\n";
+        return;
+    }
+    if (!isfinite(path->lengthKm)) {
+        cout << "Длина маршрута превышает диапазон расчета.\n";
+        return;
+    }
+
+    cout << "Кратчайший путь: КС " << path->stationIds.front();
+    for (size_t i = 0; i < path->pipeIds.size(); ++i)
+        cout << " --(труба id=" << path->pipeIds[i] << ")-> КС " << path->stationIds[i+1];
+    cout << "\nДлина пути: " << std::format("{:.12g}", path->lengthKm) << " км.\n";
+}
+
 void printMenu()
 {
     cout << "\n1. Добавить трубу\n2. Добавить КС\n3. Просмотр всех объектов\n"
@@ -396,7 +419,7 @@ void printMenu()
         << "9. Поиск и пакетное редактирование КС\n10. Сохранить\n"
         << "11. Загрузить\n12. Соединить КС трубой\n13. Показать соединения\n"
         << "14. Отсоединить трубу\n15. Топологическая сортировка\n"
-        << "16. Максимальный поток между КС\n0. Выход\n";
+        << "16. Максимальный поток между КС\n17. Кратчайший путь между КС\n0. Выход\n";
 }
 
 int main()
@@ -433,7 +456,7 @@ int main()
 
     while (true) {
         printMenu();
-        switch (readNumber("Выберите действие: ", 0, 16)) {
+        switch (readNumber("Выберите действие: ", 0, 17)) {
         case 1:
             addPipe(network);
             break;
@@ -481,6 +504,9 @@ int main()
             break;
         case 16:
             showMaxFlow(network);
+            break;
+        case 17:
+            showShortestPath(network);
             break;
         case 0:
             return 0;

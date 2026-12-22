@@ -1,6 +1,7 @@
 #include "GasNetwork.h"
 #include "utils.h"
 #include <algorithm>
+#include <cmath>
 #include <functional>
 #include <limits>
 #include <queue>
@@ -175,6 +176,69 @@ optional<int64_t> GasNetwork::maxFlow(int sourceId, int sinkId) const
             station = edge.from;
         }
     }
+}
+
+optional<ShortestPath> GasNetwork::shortestPath(int sourceId, int destinationId) const
+{
+    if (!stations.contains(sourceId) || !stations.contains(destinationId))
+        return nullopt;
+
+    struct RouteEdge {
+        int to;
+        int pipeId;
+        double weight;
+    };
+    unordered_map<int, vector<RouteEdge>> outgoing;
+    for (const auto& [pipeId, connection] : connections) {
+        const double weight = pipes.at(pipeId).getPathWeight();
+        if (isfinite(weight))
+            outgoing [connection.fromStationId].push_back({connection.toStationId, pipeId, weight});
+    }
+
+    // Дейкстра. Запоминаем КС и трубу, через которые обновили расстояние.
+    unordered_map<int, long double> distances{{sourceId, 0}};
+    unordered_map<int, pair<int, int>> previous;
+    using QueueItem = pair<long double, int>;
+    priority_queue<QueueItem, vector<QueueItem>, greater<QueueItem>> pending;
+    pending.emplace(0, sourceId);
+    while (!pending.empty()) {
+        const auto [distance, station] = pending.top();
+        pending.pop();
+        if (distance != distances.at(station))
+            continue;
+        if (station == destinationId)
+            break;
+        const auto links = outgoing.find(station);
+        if (links == outgoing.end())
+            continue;
+        for (const auto& [to, pipeId, weight] : links->second) {
+            const long double candidate = distance + weight;
+            const auto known = distances.find(to);
+            if (known == distances.end() || candidate < known->second) {
+                distances.insert_or_assign(to, candidate);
+                previous.insert_or_assign(to, pair{station, pipeId});
+                pending.emplace(candidate, to);
+            }
+        }
+    }
+
+    const auto distance = distances.find(destinationId);
+    if (distance == distances.end())
+        return nullopt;
+
+    ShortestPath result;
+    result.lengthKm = distance->second;
+    int station = destinationId;
+    result.stationIds.push_back(station);
+    while (station != sourceId) {
+        const auto [from, pipeId] = previous.at(station);
+        result.pipeIds.push_back(pipeId);
+        result.stationIds.push_back(from);
+        station = from;
+    }
+    reverse(result.stationIds.begin(), result.stationIds.end());
+    reverse(result.pipeIds.begin(), result.pipeIds.end());
+    return result;
 }
 
 void GasNetwork::setPipesUnderRepair(const set<int>& ids, bool underRepair)
